@@ -1,0 +1,20 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-shapes libgl1-mesa-dev
+      - name: Build
+        run: |
+          cmake -B build -G Ninja
+          cmake --build build
+          test -x build/cabin_screen
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+      - name: 100,000 random drives
+        run: ./build/crash_tester 100000
