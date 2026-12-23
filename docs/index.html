@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabin Fever</title>
+<meta name="description" content="A virtual car climate system you can break on purpose. C++ and Qt, running in your browser.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #16181A; color: #E9E4DA; font: 17px/1.5 system-ui, sans-serif }
+  canvas { display: none; width: 100%; height: 100%; outline: none }
+  #loading { max-width: 26rem; padding: 32px }
+  h1 { font-size: 28px; font-weight: 500; margin: 0 0 8px }
+  p { margin: 0 0 8px }
+  #status { color: #A9AFB3 }
+</style>
+</head>
+<body>
+<div id="loading">
+  <h1>Cabin Fever</h1>
+  <p>A virtual car climate system you can break on purpose.</p>
+  <p id="status" role="status">Loading, about 13 MB the first time.</p>
+  <noscript>This page needs JavaScript.</noscript>
+</div>
+<canvas id="screen" tabindex="0"></canvas>
+<script src="qtloader.js"></script>
+<script>
+  // This loader matches Qt 6.4. Newer Qt versions start with qtLoad() instead.
+  const loading = document.getElementById("loading"), status = document.getElementById("status")
+  const canvas = document.getElementById("screen")
+  const say = (text) => { status.textContent = text; loading.style.display = "block"; canvas.style.display = "none" }
+  QtLoader({
+    stderrEnabled: true,
+    canvasElements: [canvas],
+    showLoader: () => say("Loading, about 13 MB the first time."),
+    showError: (e) => say("Could not start: " + e),
+    showExit: () => say("The app stopped. Reload the page to start it again."),
+    showCanvas: () => { loading.style.display = "none"; canvas.style.display = "block" },
+  }).loadEmscriptenModule("cabin_screen")
+</script>
+</body>
+</html>

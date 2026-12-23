@@ -1,0 +1,66 @@
+# Cabin Fever
+
+A virtual car climate system you can break on purpose. A C++ controller heats and cools a simulated cabin, a Qt screen drives it over CAN frames, and a crash tester runs thousands of random drives looking for one that breaks a safety rule.
+
+![The screen after a sensor is unplugged](guide/screen.png)
+
+## Try it
+
+On a Mac:
+
+```
+brew install cmake ninja qt
+./run.sh
+```
+
+The browser version is in `docs/`, served by GitHub Pages. The same C++ and Qt code runs in both.
+
+Turn the climate on, then unplug a sensor while it is heating.
+
+## What it does
+
+* **Climate control:** a state machine with six states, and PI control that reaches 21 C from 5 C in about 23 simulated seconds with 0.6 C of overshoot
+* **Fails safely:** a lost sensor, two sensors that disagree, or a cut CAN bus all shut off the heat, and the screen explains what happened
+* **Honest screen:** old readings are hidden, never shown as if they were live
+* **Crash tester:** 10,000 random drives, or 333 simulated hours, in about a second. A failing drive is shrunk to the fewest events that still cause it, then saved so you can watch it
+
+## Run the parts separately
+
+The car and the screen can also be two programs that only share CAN frames.
+
+```
+./build/climate_node      # terminal 1: the car
+./build/cabin_screen      # terminal 2: the screen
+```
+
+## Test it
+
+```
+./build/test_controller         # what the controller promises
+./build/crash_tester 10000      # hunt for a drive that breaks it
+./build/climate_node --replay failure.drive    # watch a drive it found
+./build/climate_node --log run.csv             # record a run to graph
+```
+
+During a replay, read the target from terminal 1. The number on the screen is the screen's own setting.
+
+## How it fits together
+
+```
+Qt screen  <== CAN frames ==>  virtual car
+                                 climate_controller   decides
+                                 cabin_model          physics
+crash tester  runs the same controller and physics with no clock and no screen
+```
+
+* `core/climate_controller.cpp` is the state machine, faults and control loop
+* `core/protocol.cpp` packs CAN frames with a counter and a SAE J1850 checksum
+* `core/bus.cpp` carries frames in memory, over a local socket, or over SocketCAN on Linux
+* `core/scenario.cpp` holds the random drives and the safety rules
+* `ui/` is the screen
+
+[DECISIONS.md](DECISIONS.md) explains why it works the way it does. [guide/STUDY_GUIDE.md](guide/STUDY_GUIDE.md) walks through the code.
+
+## Limits
+
+The cabin is a simple two mass thermal model, not a real vehicle. Timings are from a desktop computer, not automotive hardware. SocketCAN support compiles but has not been tested on a real CAN interface.
