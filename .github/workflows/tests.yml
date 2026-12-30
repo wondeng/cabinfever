@@ -8,12 +8,17 @@ jobs:
       - name: Install Qt
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-shapes libgl1-mesa-dev
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-shapes qml6-module-qtqml-workerscript libgl1-mesa-dev
       - name: Build
         run: |
           cmake -B build -G Ninja
           cmake --build build
           test -x build/cabin_screen
+      - name: Engineer UI smoke test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: timeout 15s ./build/cabin_screen --smoke-test
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
       - name: 100,000 random drives
