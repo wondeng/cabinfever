@@ -32,11 +32,11 @@ find_package(Qt6 QUIET COMPONENTS Quick)
 if(Qt6_FOUND)
   set(CMAKE_AUTOMOC ON)
   qt_add_executable(cabin_screen ui/main.cpp ui/climate_client.h ui/climate_client.cpp)
-  foreach(f Main CarView PillButton History)
+  foreach(f Main CarView PillButton History EngineerView)
     set_source_files_properties(ui/${f}.qml PROPERTIES QT_RESOURCE_ALIAS ${f}.qml)
   endforeach()
   qt_add_qml_module(cabin_screen URI CabinFever VERSION 1.0 RESOURCE_PREFIX "/"
-    QML_FILES ui/Main.qml ui/CarView.qml ui/PillButton.qml ui/History.qml)
+    QML_FILES ui/Main.qml ui/CarView.qml ui/PillButton.qml ui/History.qml ui/EngineerView.qml)
   qt_add_resources(cabin_screen fonts PREFIX "/" BASE ui FILES
     ui/fonts/Inter-Light.otf ui/fonts/Inter-Regular.otf ui/fonts/Inter-Medium.otf)
   target_link_libraries(cabin_screen PRIVATE core Qt6::Quick)

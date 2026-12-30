@@ -26,9 +26,13 @@ void ClimateClient::talk() {
     c.counter = ++counter_;
     if (clearFrames_ > 0) --clearFrames_;
     sentAt_[counter_] = clock_.nsecsElapsed();
-    bus_->send(protocol::encode(c));
-    bus_->send(protocol::encode(protocol::Lab{frontUnplugged_, rearUnplugged_, busCut_,
-                                              rearDrifting_ ? 9.0f : 0.0f, float(outside_), 0, counter_}));
+    const auto command = protocol::encode(c);
+    const auto lab = protocol::encode(protocol::Lab{frontUnplugged_, rearUnplugged_, busCut_,
+                                              rearDrifting_ ? 9.0f : 0.0f, float(outside_), 0, counter_});
+    for (const auto& frame : {command, lab}) {
+        bus_->send(frame);
+        record(frame, true, true);
+    }
     emit changed();   // also refreshes "stale" when nothing is arriving
 }
 
@@ -38,13 +42,17 @@ void ClimateClient::listen() {
     while (bus_->receive(f)) {
         protocol::Status s;
         protocol::OutputsMsg o;
-        if (protocol::decode(f, s)) {
+        const bool statusOk = protocol::decode(f, s);
+        const bool outputsOk = protocol::decode(f, o);
+        record(f, false, statusOk || outputsOk);
+        if (statusOk) {
             // A frozen sender can repeat one frame forever. Only a moving
             // counter proves the other side is alive.
             if (!everHeard() || s.counter != status_.counter) sinceStatus_.start();
             status_ = s;
             news = true;
-        } else if (protocol::decode(f, o)) {
+        } else if (outputsOk) {
+            if (!sinceOutputs_.isValid() || o.counter != outputs_.counter) sinceOutputs_.start();
             if (o.commandCounter != lastEcho_) {
                 lastEcho_ = o.commandCounter;
                 const double ms = double(clock_.nsecsElapsed() - sentAt_[lastEcho_]) / 1e6;
@@ -64,4 +72,52 @@ void ClimateClient::runCrashTest() {
     else crashResult_ = QStringLiteral("Drives %L1 to %L2: no rule broken").arg(nextSeed_ + 1).arg(nextSeed_ + kDrives);
     nextSeed_ += kDrives;
     emit changed();
+}
+
+void ClimateClient::record(const CanFrame& frame, bool tx, bool valid) {
+    if (tx) ++txCount_;
+    else {
+        ++rxCount_;
+        if (!valid) ++invalidCount_;
+    }
+    trace_.push_back({clock_.elapsed(), frame, tx, valid, ++sequence_});
+    if (trace_.size() > 256) trace_.pop_front();
+}
+
+QVariantList ClimateClient::traceSnapshot() const {
+    QVariantList result;
+    result.reserve(qsizetype(trace_.size()));
+    for (auto it = trace_.rbegin(); it != trace_.rend(); ++it) {
+        const auto& entry = *it;
+        QString bytes;
+        for (auto byte : entry.frame.data) {
+            if (!bytes.isEmpty()) bytes += QLatin1Char(' ');
+            bytes += QStringLiteral("%1").arg(unsigned(byte), 2, 16, QLatin1Char('0')).toUpper();
+        }
+        QString type;
+        switch (entry.frame.id) {
+        case protocol::kCommandId: type = QStringLiteral("Command"); break;
+        case protocol::kStatusId: type = QStringLiteral("Status"); break;
+        case protocol::kOutputsId: type = QStringLiteral("Outputs"); break;
+        case protocol::kLabId: type = QStringLiteral("Lab"); break;
+        default: type = QStringLiteral("Other"); break;
+        }
+        result.push_back(QVariantMap{
+            {QStringLiteral("seq"), double(entry.sequence)},
+            {QStringLiteral("time"), entry.ms / 1000.0},
+            {QStringLiteral("direction"), entry.tx ? QStringLiteral("TX") : QStringLiteral("RX")},
+            {QStringLiteral("id"), QStringLiteral("0x") + QString::number(entry.frame.id, 16).toUpper()},
+            {QStringLiteral("type"), type},
+            {QStringLiteral("bytes"), bytes},
+            {QStringLiteral("counter"), int(entry.frame.data[6])},
+            {QStringLiteral("valid"), entry.valid}
+        });
+    }
+    return result;
+}
+
+QVariantMap ClimateClient::traceStats() const {
+    return {{QStringLiteral("tx"), double(txCount_)},
+            {QStringLiteral("rx"), double(rxCount_)},
+            {QStringLiteral("ignored"), double(invalidCount_)}};
 }

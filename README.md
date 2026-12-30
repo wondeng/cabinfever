@@ -19,6 +19,14 @@ The browser version is in `docs/`, served by GitHub Pages. The same C++ and Qt c
 
 Turn the climate on, then unplug a sensor while it is heating.
 
+### Engineer mode (native build)
+
+Switch from Driver to Engineer in the top bar to see the actual controller outputs, coil temperature, front/rear sensor readings and requested setpoint over the last 60 seconds. The animated cabin is driven by the same messages as the driver screen. Inject a fault and watch the controller state and event log change.
+
+The CAN trace retains the latest 256 frames at the screen endpoint. Filter by direction or message type, or click a row to freeze the display and inspect all eight bytes, rolling counter and checksum. Freeze does not stop the car. TX means a send attempt; it does not prove delivery. RX PASS means the screen's status/output decoder accepted the frame; other or rejected RX frames are counted as ignored. This is not a physical CAN bus load measurement.
+
+The published browser binary is rebuilt separately with `tools/build_web.sh`.
+
 ## What it does
 
 * **Climate control:** a state machine with six states, and PI control that reaches 21 C from 5 C in about 23 simulated seconds with 0.6 C of overshoot
