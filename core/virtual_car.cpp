@@ -19,8 +19,13 @@ void VirtualCar::listen() {
             live_.cabin.sunW = lab.sunW;
             cut_ = lab.busCut;
         } else if (!cut_ && protocol::decode(f, c)) {
+            // The rolling counter must advance in the forward half of the
+            // 8-bit sequence space. Equal or older frames are not a heartbeat.
+            const uint8_t advance = uint8_t(c.counter - heard_);
+            if (heardCommand_ && (advance == 0 || advance >= 128)) continue;
             live_.hear(c.in);
             heard_ = c.counter;
+            heardCommand_ = true;
         }
     }
 }

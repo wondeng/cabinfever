@@ -20,5 +20,6 @@ private:
     Rig live_;
     std::optional<Player> player_;
     bool cut_ = false;
+    bool heardCommand_ = false;
     uint8_t counter_ = 0, heard_ = 0;
 };
