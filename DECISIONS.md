@@ -14,7 +14,9 @@
 
 **The screen hides old temperatures.** After 500 ms without a fresh frame it says it lost contact. An old number shown as if it were live is worse than no number.
 
-**Fresh means the counter moved.** A frozen sender can repeat the same valid frame forever. Checking only that frames arrive would miss that.
+**Fresh command frames must move the counter forward.** A frozen sender can repeat the same valid frame forever, and delayed frames can arrive out of order. The car accepts the first valid command and then advances only by 1–127 positions modulo 256 (including rollover from 255 to 0). Rejected frames do not reset the command-age timer or change the echoed command counter. When fresh commands stop, the existing two-second timeout latches a fault. A restarting sender may need to advance back into the accepted window; a fault still requires an explicit fresh Clear command. This is a bounded freshness check, not protection against an attacker able to generate valid new counters.
+
+**Test the wire, not just the controller.** Regression tests send encoded commands through the in-memory CAN pair and inspect the car's decoded status and output messages. They cover frozen frames, reordered frames, rollover, skipped frames, corruption, loss and latched recovery. The randomized scenario player still bypasses CAN; these tests complement it rather than replacing it.
 
 **The controller has no clock.** Time arrives as an input. That makes every run repeatable, and lets 333 simulated hours run in about a second.
 
