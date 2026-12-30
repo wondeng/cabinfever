@@ -8,6 +8,7 @@ Window {
     visible: true
     color: "#16181A"
     title: "Cabin Fever"
+    property bool engineering: false
 
     readonly property bool live: !climate.stale
     readonly property var temps: [climate.front, climate.rear].filter(t => t !== undefined && t !== null)
@@ -42,10 +43,27 @@ Window {
 
     // Below its comfortable size the whole screen shrinks instead of clipping,
     // so it still works in a small browser window.
-    RowLayout {
-        readonly property real k: Math.min(1, w.width / 1190, w.height / 700)
+    Item {
+        readonly property real k: Math.min(1, w.width / 1190, w.height / 740)
         width: w.width / k; height: w.height / k
         scale: k; transformOrigin: Item.TopLeft
+        Rectangle {
+            id: modeBar
+            width: parent.width; height: 42; color: "#111A23"
+            RowLayout {
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 12
+                Text { text: "CABIN FEVER"; color: "#DAE7EF"; font.pixelSize: 13; font.weight: Font.Medium }
+                Item { Layout.fillWidth: true }
+                PillButton { label: "Driver"; on: !w.engineering; implicitHeight: 32; onTapped: w.engineering = false }
+                PillButton { label: "Engineer"; on: w.engineering; onColor: "#62D9E9"; implicitHeight: 32; onTapped: w.engineering = true }
+                Item { Layout.fillWidth: true }
+                Text { text: w.live ? "●  LINK LIVE" : "●  NO SIGNAL"; color: w.live ? "#6ED6A4" : "#FF817A"; font.pixelSize: 12 }
+            }
+        }
+        EngineerView { anchors.top: modeBar.bottom; anchors.bottom: parent.bottom; width: parent.width; visible: w.engineering; client: climate }
+        RowLayout {
+        anchors.top: modeBar.bottom; anchors.bottom: parent.bottom; width: parent.width
+        visible: !w.engineering
         spacing: 0
 
         ColumnLayout {
@@ -137,4 +155,5 @@ Window {
             }
         }
     }
+}
 }
