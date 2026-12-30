@@ -19,12 +19,13 @@ static int runApp(int argc, char** argv) try {
     app.setFont(QFont(QStringLiteral("Inter")));
 
     const QStringList args = app.arguments();
+    const bool smokeTest = args.contains(QStringLiteral("--smoke-test"));
     const int at = int(args.indexOf(QStringLiteral("--can")));
     const std::string can = at > 0 && at + 1 < args.size() ? args[at + 1].toStdString() : std::string();
 #ifdef __EMSCRIPTEN__
     const bool demo = true;
 #else
-    const bool demo = args.contains(QStringLiteral("--demo"));
+    const bool demo = smokeTest || args.contains(QStringLiteral("--demo"));
 #endif
 
     std::unique_ptr<Bus> screenEnd, carEnd;
@@ -50,10 +51,51 @@ static int runApp(int argc, char** argv) try {
     }
 
     ClimateClient climate(std::move(screenEnd));
+    bool qmlError = false;
     QQmlApplicationEngine engine;
+    if (smokeTest) {
+        QObject::connect(&engine, &QQmlEngine::warnings, &app, [&](const QList<QQmlError>& warnings) {
+            for (const auto& warning : warnings) {
+                const QString message = warning.description();
+                if (message.contains(QStringLiteral("TypeError")) ||
+                    message.contains(QStringLiteral("ReferenceError")) ||
+                    message.contains(QStringLiteral("Cannot assign"))) qmlError = true;
+            }
+        });
+    }
     engine.rootContext()->setContextProperty(QStringLiteral("climate"), &climate);
+    if (smokeTest || args.contains(QStringLiteral("--engineer")))
+        engine.setInitialProperties({{QStringLiteral("engineering"), true}});
     engine.load(QUrl(QStringLiteral("qrc:/CabinFever/Main.qml")));
-    return engine.rootObjects().isEmpty() ? 1 : app.exec();
+    if (engine.rootObjects().isEmpty()) return 1;
+    if (smokeTest) {
+        // Exercise the real Qt screen, in-memory CAN link, and controller.
+        // Fail if telemetry or the sensor fault response is missing.
+        climate.setProperty("power", true);
+        QTimer::singleShot(1500, &app, [&] {
+            const auto trace = climate.traceSnapshot();
+            const auto stats = climate.traceStats();
+            if (!climate.outputsLive() || climate.heater() <= 0 || trace.isEmpty()
+                    || stats.value(QStringLiteral("tx")).toDouble() <= 0
+                    || stats.value(QStringLiteral("rx")).toDouble() <= 0) {
+                std::fprintf(stderr, "Engineer smoke test: live telemetry missing\n");
+                app.exit(1);
+                return;
+            }
+            climate.setProperty("frontUnplugged", true);
+        });
+        QTimer::singleShot(3000, &app, [&] {
+            if (qmlError || !climate.outputsLive() || climate.fault() != QStringLiteral("SensorLost")
+                    || climate.heater() != 0 || climate.front().isValid()) {
+                std::fprintf(stderr, "Engineer smoke test: QML error or sensor fault response missing\n");
+                app.exit(1);
+                return;
+            }
+            std::puts("Engineer smoke test: telemetry and sensor fault passed");
+            app.exit(0);
+        });
+    }
+    return app.exec();
 } catch (const std::exception& e) {
     std::fprintf(stderr, "Could not start: %s\n", e.what());
     return 1;
