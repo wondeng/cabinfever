@@ -299,7 +299,7 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        ColumnLayout { Label { text: "CABIN EST." }; Value { text: eng.temp(eng.cabin,eng.known); font.pixelSize: 22 } }
+                        ColumnLayout { Label { text: "CABIN EST." } Value { text: eng.temp(eng.cabin,eng.known); font.pixelSize: 22 } }
                         Item { Layout.fillWidth: true }
                         ColumnLayout { Label { text: "OUTSIDE SET" } Value { text: eng.client.outside.toFixed(0)+"°"; font.pixelSize: 22 } }
                         Item { Layout.fillWidth: true }
